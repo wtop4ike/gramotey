@@ -1,10 +1,37 @@
-import torch
-import os
-import re 
-from transformers import T5ForConditionalGeneration, T5Tokenizer
-import nltk
+import hashlib
+import re
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
-MODEL_DIR = "./final_word_model_test_run" 
+import torch
+from transformers import T5ForConditionalGeneration, T5Tokenizer
+
+MODEL_DIR = Path(__file__).resolve().parent
+WEIGHTS_SHA256 = "8507395ef7db08c5bfd158570087b9a3e468158cf56b726098a6f90e5c102df7"
+
+
+def ensure_weights():
+    target = MODEL_DIR / "model.safetensors"
+    if target.is_file():
+        return
+    digest = hashlib.sha256()
+    tmp = NamedTemporaryFile(dir=MODEL_DIR, delete=False, suffix=".tmp")
+    path = Path(tmp.name)
+    try:
+        with tmp:
+            for index in range(4):
+                part = MODEL_DIR / f"model.safetensors.part_{index:02d}"
+                with part.open("rb") as source:
+                    while chunk := source.read(1024 * 1024):
+                        digest.update(chunk)
+                        tmp.write(chunk)
+        if digest.hexdigest() != WEIGHTS_SHA256:
+            raise ValueError("Повреждены части model.safetensors")
+        path.replace(target)
+    finally:
+        path.unlink(missing_ok=True)
+
+
 XLA_AVAILABLE = False
 try:
     import torch_xla.core.xla_model as xm
@@ -23,15 +50,15 @@ else:
     print(f"> Используемое устройство для инференса: {device}")
 
 try:
-    tokenizer = T5Tokenizer.from_pretrained(MODEL_DIR)
-    model = T5ForConditionalGeneration.from_pretrained(MODEL_DIR, safe_serialization=False)
+    ensure_weights()
+    tokenizer = T5Tokenizer.from_pretrained(MODEL_DIR, local_files_only=True)
+    model = T5ForConditionalGeneration.from_pretrained(MODEL_DIR, use_safetensors=True, local_files_only=True)
     model.to(device)
     model.eval()
     print(f"> Модель и токенайзер успешно загружены из {MODEL_DIR}.")
-except FileNotFoundError:
-    print(f"> Ошибка: Файлы модели не найдены в директории {MODEL_DIR}.")
-    print("> Проверьте путь к папке.")
-    exit()
+except (OSError, ValueError) as exc:
+    raise SystemExit(f"Ошибка загрузки модели: {exc}") from exc
+
 
 def correct_word(input_word: str, current_model, current_tokenizer) -> str:
     prefixed_text = 'fix spelling: ' + input_word
@@ -84,6 +111,8 @@ if __name__ == "__main__":
             print(f"> Слово с ошибкой: {user_input}")
             print(f"> Исправлено: {result}")
             
+        except (EOFError, KeyboardInterrupt):
+            break
         except Exception as e:
             print(f"\n> Произошла ошибка при генерации: {e}")
             break

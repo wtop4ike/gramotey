@@ -1,10 +1,5 @@
-pandas
-torch>=2.0.0
-numpy
-nltk
-transformers
-accelerate
-tqdm
-matplotlib
-torch-xla
-cloud-tpu-client
+torch>=2.2,<3
+transformers>=4.45,<5
+sentencepiece>=0.2
+safetensors>=0.4
+protobuf>=4
