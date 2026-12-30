@@ -1,5 +1,7 @@
 # Gramotey T5
 
+<p align="center"><a href="./LICENSE"><img src="https://img.shields.io/badge/license-BSD--3--Clause-blue?style=flat&amp;logo=github" alt="License: BSD-3-Clause"></a></p>
+
 Корректор опечаток в отдельных русских словах на базе ruT5-small. Модель получает одно слово без контекста и предлагает исправление.
 
 ## Быстрый запуск
